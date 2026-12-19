@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>MusicBridge.RuntimeCheck</AssemblyName>
+    <!-- Player build surface: no UNITY_EDITOR. -->
+    <DefineConstants></DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../MusicBridge.cs" Link="MusicBridge.cs" />
+    <Compile Include="UnityStubs.cs" />
+  </ItemGroup>
+</Project>

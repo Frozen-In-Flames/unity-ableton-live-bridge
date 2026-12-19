@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>MusicBridge.Tests</AssemblyName>
+    <!-- Editor surface compiled in, as Unity does for the editor assembly.
+         UNITY_2023_1_OR_NEWER selects the FindFirstObjectByType path. -->
+    <DefineConstants>UNITY_EDITOR;UNITY_2023_1_OR_NEWER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../MusicBridge.cs" Link="MusicBridge.cs" />
+  </ItemGroup>
+</Project>

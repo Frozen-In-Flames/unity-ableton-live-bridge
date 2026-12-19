@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicBridge signal flow simulation</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #101418; color: #e8eef4; margin: 0; padding: 24px; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 22px; } p { color: #b9c6d2; line-height: 1.5; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; margin: 18px 0; }
+  .card { flex: 1 1 240px; background: #171e26; border: 1px solid #2a3644; border-radius: 10px; padding: 16px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: #8fd0ff; }
+  .big { font-size: 34px; font-variant-numeric: tabular-nums; }
+  .bar { height: 10px; background: #232f3c; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+  .fill { height: 100%; background: #ffb454; width: 0%; }
+  button { background: #1f6feb; color: white; border: 0; border-radius: 8px; padding: 9px 14px; cursor: pointer; margin-right: 8px; }
+  button.secondary { background: #2a3644; }
+  input[type=range] { width: 100%; }
+  code { background: #232f3c; padding: 1px 5px; border-radius: 4px; }
+  .log { font-family: ui-monospace, monospace; font-size: 13px; color: #9fe8b1; min-height: 90px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MusicBridge signal flow simulation</h1>
+  <p>This page simulates the bridge logic in the browser so the signal flow can be seen and touched.
+     It is not Unity and it is not Ableton Live. The shipped artifact is <code>MusicBridge.cs</code>;
+     compile and protocol proofs live in the repository test suite.</p>
+
+  <div class="row">
+    <div class="card">
+      <h2>Transport (128 BPM, 4/4)</h2>
+      <div class="big"><span id="bar">0</span>.<span id="beat">0</span></div>
+      <div class="bar"><div class="fill" id="phase"></div></div>
+      <p>BeatPhase drives visuals between beat events.</p>
+      <button id="play">Play</button><button id="stop" class="secondary">Stop</button>
+    </div>
+    <div class="card">
+      <h2>Mapping: health to filter cutoff</h2>
+      <input type="range" id="health" min="0" max="100" value="80">
+      <p>GameVars health: <span id="healthVal">0.80</span><br>
+         Raw Live value (100 to 10100 Hz): <span id="cutoff">8100</span> Hz</p>
+      <p>Raw values, not 0 to 1. The mapping scales through musicMin and musicMax.</p>
+    </div>
+    <div class="card">
+      <h2>Backend (Auto)</h2>
+      <div class="big" id="backend">Baked</div>
+      <p id="backendNote">Live not detected. Baked stems carry the scene.</p>
+      <button id="toggleLive" class="secondary">Simulate Live appearing</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Quantized scene launch</h2>
+    <p>Fire two scenes before the bar line. Only the second one plays, exactly like the baked backend pending-launch rule.</p>
+    <button data-scene="0">FireScene(0, Bar)</button>
+    <button data-scene="1">FireScene(1, Bar)</button>
+    <button data-scene="2">FireScene(2, Bar)</button>
+    <p>Now playing scene: <strong id="playing">none</strong> &nbsp; Pending: <strong id="pending">none</strong></p>
+    <div class="log" id="log"></div>
+  </div>
+</main>
+<script>
+  const bpm = 128, beatLen = 60 / bpm, bpb = 4;
+  let playing = false, startAt = 0, lastBeat = -1, pending = null, current = null, live = false;
+  const $ = id => document.getElementById(id);
+  function log(msg) { $("log").textContent = (msg + "\n" + $("log").textContent).slice(0, 600); }
+  $("play").onclick = () => { playing = true; startAt = performance.now() / 1000; lastBeat = -1; log("Play: grid origin set"); };
+  $("stop").onclick = () => { playing = false; pending = null; current = null; $("playing").textContent = "none"; $("pending").textContent = "none"; log("Stop: pending launches cancelled"); };
+  document.querySelectorAll("[data-scene]").forEach(btn => btn.onclick = () => {
+    pending = Number(btn.dataset.scene);
+    $("pending").textContent = pending;
+    log("FireScene(" + pending + ", Bar) held as pending until the bar line");
+    if (!playing) $("play").click();
+  });
+  $("health").oninput = e => {
+    const h = e.target.value / 100;
+    $("healthVal").textContent = h.toFixed(2);
+    $("cutoff").textContent = Math.round(100 + h * 10000);
+  };
+  $("toggleLive").onclick = () => {
+    live = !live;
+    $("backend").textContent = live ? "Live" : "Baked";
+    $("backendNote").textContent = live
+      ? "AbletonOSC answered on 11000. Current scene re-fired on Live."
+      : "Live not detected. Baked stems carry the scene.";
+    $("toggleLive").textContent = live ? "Simulate Live closing" : "Simulate Live appearing";
+    log("Active backend: " + (live ? "Live" : "Baked"));
+  };
+  function frame() {
+    if (playing) {
+      const t = performance.now() / 1000 - startAt;
+      const beat = Math.floor(t / beatLen);
+      $("phase").style.width = ((t / beatLen) % 1 * 100) + "%";
+      if (beat !== lastBeat) {
+        lastBeat = beat;
+        $("beat").textContent = (beat % bpb) + 1;
+        $("bar").textContent = Math.floor(beat / bpb) + 1;
+        if (beat % bpb === 0 && pending !== null) {
+          current = pending; pending = null;
+          $("playing").textContent = current;
+          $("pending").textContent = "none";
+          log("Bar line: scene " + current + " committed");
+        }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>
